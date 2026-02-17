@@ -1,0 +1,316 @@
+-- Trace Sab Duels GUI Script
+-- This script creates a GUI with various features for the game.
+
+local player = game.Players.LocalPlayer
+local runService = game:GetService("RunService")
+local userInputService = game:GetService("UserInputService")
+
+-- GUI Setup
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "TraceSabDuels"
+screenGui.Parent = game.CoreGui  -- Use CoreGui for overlays, or PlayerGui if needed
+screenGui.Enabled = true
+
+-- Open Button (shown when GUI is closed)
+local openButton = Instance.new("TextButton")
+openButton.Name = "OpenButton"
+openButton.Text = "Open Trace Sab Duels"
+openButton.Size = UDim2.new(0, 200, 0, 30)
+openButton.Position = UDim2.new(0.5, 0, 0, 0)
+openButton.AnchorPoint = Vector2.new(0.5, 0)
+openButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+openButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+openButton.Parent = screenGui
+openButton.Visible = false  -- Initially hidden
+
+-- Main Frame
+local frame = Instance.new("Frame")
+frame.Name = "MainFrame"
+frame.Size = UDim2.new(0, 250, 0, 400)
+frame.Position = UDim2.new(0.5, 0, 0, 30)
+frame.AnchorPoint = Vector2.new(0.5, 0)
+frame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+frame.Parent = screenGui
+frame.Visible = true
+
+-- Close Button
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.Text = "Close"
+closeButton.Size = UDim2.new(0, 60, 0, 20)
+closeButton.Position = UDim2.new(1, -60, 0, 0)
+closeButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.Parent = frame
+
+-- Variables for features
+local helicopterOn = false
+local helicopterConnection = nil
+local espOn = false
+local infiniteJumpOn = false
+local espHighlights = {}
+local espBillboards = {}
+local currentWalkSpeed = 16  -- Default
+local currentJumpPower = 50  -- Default
+
+-- Function to get character
+local function getCharacter()
+    return player.Character or player.CharacterAdded:Wait()
+end
+
+-- Reapply on character added
+player.CharacterAdded:Connect(function(newChar)
+    if helicopterOn then
+        if helicopterConnection then helicopterConnection:Disconnect() end
+        helicopterConnection = runService.Heartbeat:Connect(function()
+            local root = newChar:WaitForChild("HumanoidRootPart")
+            root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(10), 0)
+        end)
+    end
+    newChar:WaitForChild("Humanoid").WalkSpeed = currentWalkSpeed
+    newChar:WaitForChild("Humanoid").JumpPower = currentJumpPower
+    if espOn then
+        -- Re-enable ESP
+        toggleESP()
+        toggleESP()
+    end
+end)
+
+-- Helicopter Button
+local helicopterButton = Instance.new("TextButton")
+helicopterButton.Name = "HelicopterButton"
+helicopterButton.Text = "Helicopter: Off"
+helicopterButton.Size = UDim2.new(1, 0, 0, 40)
+helicopterButton.Position = UDim2.new(0, 0, 0, 30)
+helicopterButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+helicopterButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+helicopterButton.Parent = frame
+
+helicopterButton.MouseButton1Click:Connect(function()
+    helicopterOn = not helicopterOn
+    helicopterButton.Text = "Helicopter: " .. (helicopterOn and "On" or "Off")
+    local char = getCharacter()
+    local root = char:WaitForChild("HumanoidRootPart")
+    if helicopterOn then
+        helicopterConnection = runService.Heartbeat:Connect(function()
+            root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(10), 0)
+        end)
+    else
+        if helicopterConnection then
+            helicopterConnection:Disconnect()
+            helicopterConnection = nil
+        end
+    end
+end)
+
+-- Speed Booster
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Text = "Speed Booster"
+speedLabel.Size = UDim2.new(1, 0, 0, 20)
+speedLabel.Position = UDim2.new(0, 0, 0, 80)
+speedLabel.BackgroundTransparency = 1
+speedLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedLabel.Parent = frame
+
+local speedTextBox = Instance.new("TextBox")
+speedTextBox.Text = "16"
+speedTextBox.Size = UDim2.new(0.5, 0, 0, 30)
+speedTextBox.Position = UDim2.new(0, 0, 0, 100)
+speedTextBox.Parent = frame
+
+local speedApplyButton = Instance.new("TextButton")
+speedApplyButton.Text = "Apply"
+speedApplyButton.Size = UDim2.new(0.5, 0, 0, 30)
+speedApplyButton.Position = UDim2.new(0.5, 0, 0, 100)
+speedApplyButton.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+speedApplyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedApplyButton.Parent = frame
+
+speedApplyButton.MouseButton1Click:Connect(function()
+    local speed = tonumber(speedTextBox.Text)
+    if speed then
+        currentWalkSpeed = speed
+        local humanoid = getCharacter():FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid.WalkSpeed = speed
+        end
+    end
+end)
+
+-- ESP Function
+local function toggleESP()
+    espOn = not espOn
+    if espOn then
+        for _, p in ipairs(game.Players:GetPlayers()) do
+            if p ~= player and p.Character then
+                local highlight = Instance.new("Highlight")
+                highlight.Parent = p.Character
+                highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                espHighlights[p] = highlight
+                
+                local head = p.Character:FindFirstChild("Head")
+                if head then
+                    local bb = Instance.new("BillboardGui")
+                    bb.Adornee = head
+                    bb.Size = UDim2.new(0, 200, 0, 50)
+                    bb.StudsOffset = Vector3.new(0, 3, 0)
+                    bb.Parent = p.Character
+                    
+                    local text = Instance.new("TextLabel")
+                    text.Size = UDim2.new(1, 0, 1, 0)
+                    text.BackgroundTransparency = 1
+                    text.TextColor3 = Color3.fromRGB(255, 255, 255)
+                    text.Text = "Player: " .. p.Name .. "\nItem: None"
+                    text.Parent = bb
+                    
+                    espBillboards[p] = {gui = bb, label = text}
+                end
+            end
+        end
+        
+        -- Update loop for held items
+        espConnection = runService.RenderStepped:Connect(function()
+            for _, p in ipairs(game.Players:GetPlayers()) do
+                if p ~= player and p.Character and espBillboards[p] then
+                    local tool = p.Character:FindFirstChildOfClass("Tool")
+                    espBillboards[p].label.Text = "Player: " .. p.Name .. "\nItem: " .. (tool and tool.Name or "None")
+                end
+            end
+        end)
+        
+        -- Look for "yo" items in workspace
+        for _, item in ipairs(workspace:GetDescendants()) do
+            if item:IsA("BasePart") and item.Name == "yo" then
+                local highlight = Instance.new("Highlight")
+                highlight.Parent = item
+                highlight.FillColor = Color3.fromRGB(0, 255, 0)
+                espHighlights[item] = highlight
+                
+                local bb = Instance.new("BillboardGui")
+                bb.Adornee = item
+                bb.Size = UDim2.new(0, 200, 0, 50)
+                bb.StudsOffset = Vector3.new(0, 2, 0)
+                bb.Parent = item
+                
+                local text = Instance.new("TextLabel")
+                text.Size = UDim2.new(1, 0, 1, 0)
+                text.BackgroundTransparency = 1
+                text.TextColor3 = Color3.fromRGB(255, 255, 255)
+                text.Text = "Item: yo\nStats: 100k/s 100m/s 100b/s"
+                text.Parent = bb
+                
+                espBillboards[item] = {gui = bb, label = text}
+            end
+        end
+    else
+        for _, hl in pairs(espHighlights) do
+            hl:Destroy()
+        end
+        espHighlights = {}
+        for _, bb in pairs(espBillboards) do
+            bb.gui:Destroy()
+        end
+        espBillboards = {}
+        if espConnection then
+            espConnection:Disconnect()
+            espConnection = nil
+        end
+    end
+end
+
+-- ESP Button
+local espButton = Instance.new("TextButton")
+espButton.Name = "ESPButton"
+espButton.Text = "ESP: Off"
+espButton.Size = UDim2.new(1, 0, 0, 40)
+espButton.Position = UDim2.new(0, 0, 0, 140)
+espButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+espButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+espButton.Parent = frame
+
+espButton.MouseButton1Click:Connect(function()
+    toggleESP()
+    espButton.Text = "ESP: " .. (espOn and "On" or "Off")
+end)
+
+-- Infinite Jump Button
+local infiniteJumpButton = Instance.new("TextButton")
+infiniteJumpButton.Name = "InfiniteJumpButton"
+infiniteJumpButton.Text = "Infinite Jump: Off"
+infiniteJumpButton.Size = UDim2.new(1, 0, 0, 40)
+infiniteJumpButton.Position = UDim2.new(0, 0, 0, 190)
+infiniteJumpButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+infiniteJumpButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+infiniteJumpButton.Parent = frame
+
+local jumpConnection
+infiniteJumpButton.MouseButton1Click:Connect(function()
+    infiniteJumpOn = not infiniteJumpOn
+    infiniteJumpButton.Text = "Infinite Jump: " .. (infiniteJumpOn and "On" or "Off")
+    if infiniteJumpOn then
+        jumpConnection = userInputService.JumpRequest:Connect(function()
+            local humanoid = getCharacter():FindFirstChildOfClass("Humanoid")
+            if humanoid then
+                humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+        end)
+    else
+        if jumpConnection then
+            jumpConnection:Disconnect()
+            jumpConnection = nil
+        end
+    end
+end)
+
+-- Jump Booster
+local jumpLabel = Instance.new("TextLabel")
+jumpLabel.Text = "Jump Booster"
+jumpLabel.Size = UDim2.new(1, 0, 0, 20)
+jumpLabel.Position = UDim2.new(0, 0, 0, 240)
+jumpLabel.BackgroundTransparency = 1
+jumpLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+jumpLabel.Parent = frame
+
+local jumpTextBox = Instance.new("TextBox")
+jumpTextBox.Text = "50"
+jumpTextBox.Size = UDim2.new(0.5, 0, 0, 30)
+jumpTextBox.Position = UDim2.new(0, 0, 0, 260)
+jumpTextBox.Parent = frame
+
+local jumpApplyButton = Instance.new("TextButton")
+jumpApplyButton.Text = "Apply"
+jumpApplyButton.Size = UDim2.new(0.5, 0, 0, 30)
+jumpApplyButton.Position = UDim2.new(0.5, 0, 0, 260)
+jumpApplyButton.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+jumpApplyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+jumpApplyButton.Parent = frame
+
+jumpApplyButton.MouseButton1Click:Connect(function()
+    local power = tonumber(jumpTextBox.Text)
+    if power then
+        currentJumpPower = power
+        local humanoid = getCharacter():FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid.JumpPower = power
+        end
+    end
+end)
+
+-- Close/Open Logic
+closeButton.MouseButton1Click:Connect(function()
+    frame.Visible = false
+    openButton.Visible = true
+end)
+
+openButton.MouseButton1Click:Connect(function()
+    frame.Visible = true
+    openButton.Visible = false
+end)
+
+-- Initial setup
+local char = getCharacter()
+local humanoid = char:WaitForChild("Humanoid")
+currentWalkSpeed = humanoid.WalkSpeed
+currentJumpPower = humanoid.JumpPower
+speedTextBox.Text = tostring(currentWalkSpeed)
+jumpTextBox.Text = tostring(currentJumpPower)
